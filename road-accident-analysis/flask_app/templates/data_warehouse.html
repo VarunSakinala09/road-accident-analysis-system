@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+
+{% block title %}Data Warehouse - Road Accident Analysis System{% endblock %}
+
+{% block content %}
+<div class="warehouse-page">
+    <h2>Data Warehouse & OLAP</h2>
+    <p class="subtitle">Understanding OLTP vs OLAP and implementing Star Schema</p>
+
+    <!-- Star Schema -->
+    <div class="card">
+        <h3>⭐ Star Schema Implementation</h3>
+        
+        <div class="star-schema-diagram">
+            <div class="fact-table">
+                <h4>Fact_Accident</h4>
+                <ul>
+                    <li class="pk">fact_id (PK)</li>
+                    <li>accident_id</li>
+                    <li class="fk">location_key (FK)</li>
+                    <li class="fk">weather_key (FK)</li>
+                    <li class="fk">date_key (FK)</li>
+                    <li>num_vehicles</li>
+                    <li>num_injured</li>
+                    <li>num_fatalities</li>
+                    <li>estimated_damage</li>
+                </ul>
+            </div>
+            
+            <div class="dimensions">
+                <div class="dimension">
+                    <h4>Dim_Location</h4>
+                    <ul>
+                        <li class="pk">location_key (PK)</li>
+                        <li>city</li>
+                        <li>district</li>
+                        <li>state</li>
+                        <li>region</li>
+                    </ul>
+                </div>
+                
+                <div class="dimension">
+                    <h4>Dim_Weather</h4>
+                    <ul>
+                        <li class="pk">weather_key (PK)</li>
+                        <li>weather_desc</li>
+                        <li>temp_range</li>
+                        <li>weather_category</li>
+                    </ul>
+                </div>
+                
+                <div class="dimension">
+                    <h4>Dim_Date</h4>
+                    <ul>
+                        <li class="pk">date_key (PK)</li>
+                        <li>full_date</li>
+                        <li>year</li>
+                        <li>month</li>
+                        <li>day</li>
+                        <li>quarter</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <div class="schema-actions">
+            <button class="btn btn-primary" onclick="createStarSchema()">
+                Create Star Schema
+            </button>
+            <span id="schemaStatus"></span>
+        </div>
+    </div>
+
+    <!-- OLAP Operations -->
+    <div class="card">
+        <h3>🔍 OLAP Operations</h3>
+        
+        <div class="olap-operations">
+            <!-- Roll-up -->
+            <div class="olap-op">
+                <h4>📈 Roll-up (Aggregation)</h4>
+                <p>Aggregate data by climbing up hierarchy</p>
+                <div class="example">
+                    <code>City → District → State</code>
+                </div>
+                <button class="btn btn-secondary" onclick="runOlap('roll-up')">Run Roll-up</button>
+                <div id="rollup-result" class="olap-result"></div>
+            </div>
+            
+            <!-- Drill-down -->
+            <div class="olap-op">
+                <h4>📉 Drill-down (Detail)</h4>
+                <p>Break down data into finer granularity</p>
+                <div class="example">
+                    <code>State → District → City</code>
+                </div>
+                <button class="btn btn-secondary" onclick="runOlap('drill-down')">Run Drill-down</button>
+                <div id="drilldown-result" class="olap-result"></div>
+            </div>
+            
+            <!-- Slice -->
+            <div class="olap-op">
+                <h4>🍰 Slice (Filter)</h4>
+                <p>Select specific dimension value</p>
+                <div class="slice-controls">
+                    <select id="sliceSeverity">
+                        <option value="Fatal">Fatal</option>
+                        <option value="Serious">Serious</option>
+                        <option value="Minor">Minor</option>
+                    </select>
+                    <button class="btn btn-secondary" onclick="runSlice()">Run Slice</button>
+                </div>
+                <div id="slice-result" class="olap-result"></div>
+            </div>
+            
+            <!-- Pivot -->
+            <div class="olap-op">
+                <h4>🔄 Pivot (Cross-tab)</h4>
+                <p>Rotate data axes for different perspective</p>
+                <div class="example">
+                    <code>Accidents by Severity vs City</code>
+                </div>
+                <button class="btn btn-secondary" onclick="runOlap('pivot')">Run Pivot</button>
+                <div id="pivot-result" class="olap-result"></div>
+                <canvas id="pivotChart" style="display: none; max-height: 300px;"></canvas>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+async function createStarSchema() {
+    const status = document.getElementById('schemaStatus');
+    status.textContent = 'Creating...';
+    
+    try {
+        const response = await fetch('/api/create-star-schema', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            status.innerHTML = '✅ ' + data.message;
+        } else {
+            status.innerHTML = '❌ ' + data.error;
+        }
+    } catch (error) {
+        status.innerHTML = '❌ Error: ' + error.message;
+    }
+}
+
+async function runOlap(operation) {
+    const resultDiv = document.getElementById(operation === 'roll-up' ? 'rollup-result' : 
+                                               operation === 'drill-down' ? 'drilldown-result' : 
+                                               'pivot-result');
+    resultDiv.innerHTML = '<p>⏳ Running...</p>';
+    
+    try {
+        const response = await fetch(`/api/olap/${operation}`);
+        const data = await response.json();
+        
+        if (data.success) {
+            displayOlapResult(resultDiv, data);
+            
+            if (operation === 'pivot') {
+                displayPivotChart(data.results);
+            }
+        } else {
+            resultDiv.innerHTML = '<p class="error">Error: ' + data.error + '</p>';
+        }
+    } catch (error) {
+        resultDiv.innerHTML = '<p class="error">Failed: ' + error.message + '</p>';
+    }
+}
+
+async function runSlice() {
+    const severity = document.getElementById('sliceSeverity').value;
+    const resultDiv = document.getElementById('slice-result');
+    resultDiv.innerHTML = '<p>⏳ Running...</p>';
+    
+    try {
+        const response = await fetch('/api/olap/slice', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ severity: severity })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            displayOlapResult(resultDiv, data);
+        } else {
+            resultDiv.innerHTML = '<p class="error">Error: ' + data.error + '</p>';
+        }
+    } catch (error) {
+        resultDiv.innerHTML = '<p class="error">Failed: ' + error.message + '</p>';
+    }
+}
+
+function displayOlapResult(container, data) {
+    if (!data.results || data.results.length === 0) {
+        container.innerHTML = '<p>No results found</p>';
+        return;
+    }
+    
+    const columns = Object.keys(data.results[0]);
+    
+    let html = `<h5>${data.operation} Results (${data.results.length} rows)</h5>`;
+    html += '<table class="data-table"><thead><tr>';
+    columns.forEach(col => {
+        html += `<th>${col}</th>`;
+    });
+    html += '</tr></thead><tbody>';
+    
+    data.results.forEach(row => {
+        html += '<tr>';
+        columns.forEach(col => {
+            html += `<td>${row[col]}</td>`;
+        });
+        html += '</tr>';
+    });
+    
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+function displayPivotChart(results) {
+    const ctx = document.getElementById('pivotChart').getContext('2d');
+    document.getElementById('pivotChart').style.display = 'block';
+    
+    const cities = results.map(r => r.city);
+    const fatal = results.map(r => r.Fatal);
+    const serious = results.map(r => r.Serious);
+    const minor = results.map(r => r.Minor);
+    
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: cities,
+            datasets: [
+                { label: 'Fatal', data: fatal, backgroundColor: '#e74c3c' },
+                { label: 'Serious', data: serious, backgroundColor: '#f39c12' },
+                { label: 'Minor', data: minor, backgroundColor: '#27ae60' }
+            ]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                x: { stacked: true },
+                y: { stacked: true }
+            }
+        }
+    });
+}
+</script>
+{% endblock %}

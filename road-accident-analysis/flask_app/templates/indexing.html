@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% block title %}Indexing Analysis - Road Accident Analysis System{% endblock %}
+
+{% block content %}
+<div class="indexing-page">
+    <h2>Storage & Indexing Analysis</h2>
+    <p class="subtitle">Demonstrate how indexes improve query performance</p>
+
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <!-- Existing Indexes -->
+    <div class="card">
+        <h3>📊 Existing Indexes</h3>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Index Name</th>
+                    <th>Table</th>
+                    <th>Column</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for idx in indexes %}
+                <tr>
+                    <td>{{ idx.INDEX_NAME }}</td>
+                    <td>{{ idx.TABLE_NAME }}</td>
+                    <td>{{ idx.COLUMN_NAME }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Create New Index -->
+    <div class="card">
+        <h3>➕ Create New Index</h3>
+        <div class="form-inline">
+            <input type="text" id="indexName" placeholder="Index name (e.g., idx_accident_date)">
+            <select id="indexTable">
+                <option value="">Select Table</option>
+                <option value="Accident">Accident</option>
+                <option value="Location">Location</option>
+                <option value="Vehicle">Vehicle</option>
+                <option value="Person">Person</option>
+                <option value="Weather">Weather</option>
+            </select>
+            <input type="text" id="indexColumn" placeholder="Column name">
+            <button class="btn btn-primary" onclick="createIndex()">Create Index</button>
+        </div>
+    </div>
+
+    <!-- Performance Comparison -->
+    <div class="card">
+        <h3>⚡ Performance Comparison</h3>
+        
+        <div class="performance-demo">
+            <h4>Test Query Performance</h4>
+            <div class="query-examples">
+                <button class="btn btn-secondary" onclick="testQuery('SELECT * FROM Accident WHERE severity = \'Fatal\'')">
+                    Test: Filter by Severity
+                </button>
+                <button class="btn btn-secondary" onclick="testQuery('SELECT * FROM Location WHERE city = \'New York\'')">
+                    Test: Filter by City
+                </button>
+                <button class="btn btn-secondary" onclick="testQuery('SELECT * FROM Vehicle WHERE vehicle_type = \'Sedan\'')">
+                    Test: Filter by Vehicle Type
+                </button>
+                <button class="btn btn-secondary" onclick="testQuery('SELECT * FROM Accident WHERE occurred_at >= \'2024-01-01\'')">
+                    Test: Date Range
+                </button>
+            </div>
+            
+            <div class="custom-query">
+                <textarea id="testQuery" placeholder="Enter your test query..."></textarea>
+                <button class="btn btn-primary" onclick="testCustomQuery()">Run Test</button>
+            </div>
+            
+            <div id="performanceResult" class="performance-result" style="display: none;">
+                <div class="metric">
+                    <span class="label">Execution Time:</span>
+                    <span class="value" id="execTime"></span>
+                </div>
+                <div class="metric">
+                    <span class="label">Rows Returned:</span>
+                    <span class="value" id="rowCount"></span>
+                </div>
+                <div class="query-display">
+                    <code id="executedQuery"></code>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+</div>
+
+<script>
+async function createIndex() {
+    const indexName = document.getElementById('indexName').value;
+    const tableName = document.getElementById('indexTable').value;
+    const columnName = document.getElementById('indexColumn').value;
+    
+    if (!indexName || !tableName || !columnName) {
+        alert('Please fill in all fields');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/create-index', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ index_name: indexName, table_name: tableName, column_name: columnName })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            alert(data.message);
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Failed to create index: ' + error.message);
+    }
+}
+
+async function testQuery(query) {
+    document.getElementById('testQuery').value = query;
+    await testCustomQuery();
+}
+
+async function testCustomQuery() {
+    const query = document.getElementById('testQuery').value;
+    if (!query) {
+        alert('Please enter a query');
+        return;
+    }
+    
+    const resultDiv = document.getElementById('performanceResult');
+    resultDiv.style.display = 'block';
+    resultDiv.innerHTML = '<p>⏳ Running test...</p>';
+    
+    try {
+        const response = await fetch('/api/performance-test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: query })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            resultDiv.innerHTML = `
+                <div class="metric">
+                    <span class="label">Execution Time:</span>
+                    <span class="value highlight">${data.execution_time} ms</span>
+                </div>
+                <div class="metric">
+                    <span class="label">Rows Returned:</span>
+                    <span class="value">${data.row_count}</span>
+                </div>
+                <div class="query-display">
+                    <code>${data.query}</code>
+                </div>
+            `;
+        } else {
+            resultDiv.innerHTML = `<p class="error">Error: ${data.error}</p>`;
+        }
+    } catch (error) {
+        resultDiv.innerHTML = `<p class="error">Failed: ${error.message}</p>`;
+    }
+}
+</script>
+{% endblock %}

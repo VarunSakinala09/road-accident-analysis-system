@@ -1,0 +1,432 @@
+{% extends "base.html" %}
+
+{% block title %}SQL Playground - Road Accident Analysis System{% endblock %}
+
+{% block content %}
+<div class="sql-playground">
+    <h2>SQL Query Playground</h2>
+    <p class="subtitle">Execute SQL queries safely with real-time results</p>
+
+    <div class="playground-container">
+        <!-- Comment Help Box -->
+        <div class="comment-help-box">
+            <h4>💡 SQL Comment Tips</h4>
+            <div class="comment-examples">
+                <div class="comment-type">
+                    <code>-- Single line comment</code>
+                    <span>Lines starting with -- are ignored</span>
+                </div>
+                <div class="comment-type">
+                    <code>/* Multi-line comment */</code>
+                    <span>Block comments are ignored</span>
+                </div>
+                <div class="comment-type">
+                    <code>Ctrl + /</code>
+                    <span>Toggle comment shortcut</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Query Editor -->
+        <div class="editor-panel">
+            <div class="panel-header">
+                <h3>Query Editor</h3>
+                <div class="query-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="loadExample('select')">Example: SELECT</button>
+                    <button class="btn btn-secondary btn-sm" onclick="loadExample('insert')">Example: INSERT</button>
+                    <button class="btn btn-secondary btn-sm" onclick="loadExample('comments')">Example: Comments</button>
+                    <button class="btn btn-secondary btn-sm" onclick="loadExample('multi')">Example: Multi-Query</button>
+                    <button class="btn btn-secondary btn-sm" onclick="clearEditor()">Clear</button>
+                </div>
+            </div>
+            <textarea id="sqlEditor" class="sql-editor" placeholder="-- Enter your SQL query here
+-- Use -- for single line comments
+-- Use /* */ for multi-line comments
+-- Multiple queries can be separated by semicolons
+-- Example: SELECT * FROM Accident; SELECT * FROM Vehicle;"></textarea>
+            <div class="editor-toolbar">
+                <button class="btn btn-primary" onclick="executeQuery()">
+                    <span class="icon">▶</span> Run Query
+                </button>
+                <button class="btn btn-secondary" onclick="toggleComment()">
+                    <span class="icon">#</span> Toggle Comment (Ctrl+/)
+                </button>
+                <span class="hint">Ctrl+Enter to execute | Ctrl+/ to comment</span>
+            </div>
+        </div>
+
+        <!-- Safety Info -->
+        <div class="safety-panel">
+            <h4>⚠️ Safety Restrictions</h4>
+            <ul>
+                <li>✓ Allowed: SELECT, INSERT, UPDATE, DELETE</li>
+                <li>✗ Blocked: DROP, TRUNCATE, ALTER, CREATE DATABASE</li>
+                <li>✓ Comments are automatically stripped</li>
+                <li>✓ Multiple queries supported (separate with ;)</li>
+                <li>✓ Limited to DBMS database only</li>
+            </ul>
+        </div>
+
+        <!-- Execution Results -->
+        <div id="resultPanel" class="result-panel" style="display: none;">
+            <div class="panel-header">
+                <h3>Results</h3>
+                <div class="execution-info">
+                    <span id="executionTime"></span>
+                    <span id="rowCount"></span>
+                    <span id="queryType" class="query-type-badge"></span>
+                </div>
+            </div>
+            
+            <div id="resultContainer" class="result-container">
+                <!-- Results will be displayed here -->
+            </div>
+        </div>
+
+        <!-- Error Display -->
+        <div id="errorPanel" class="error-panel" style="display: none;">
+            <h4>❌ Error</h4>
+            <pre id="errorMessage"></pre>
+        </div>
+    </div>
+
+    <!-- Quick Reference -->
+    <div class="quick-reference">
+        <h3>Quick Reference</h3>
+        <div class="reference-grid">
+            <div class="reference-card">
+                <h4>Tables</h4>
+                <ul>
+                    <li><code>Accident</code> - Accident records</li>
+                    <li><code>Location</code> - Geographic data</li>
+                    <li><code>Vehicle</code> - Vehicle information</li>
+                    <li><code>Person</code> - Involved persons</li>
+                    <li><code>Weather</code> - Weather conditions</li>
+                </ul>
+            </div>
+            <div class="reference-card">
+                <h4>Common Queries</h4>
+                <ul>
+                    <li>Count all accidents</li>
+                    <li>Find by severity</li>
+                    <li>Join with location</li>
+                    <li>Group by city</li>
+                    <li>Date range filter</li>
+                </ul>
+            </div>
+            <div class="reference-card">
+                <h4>Sample Data</h4>
+                <ul>
+                    <li>Severities: Fatal, Serious, Minor</li>
+                    <li>Roles: Driver, Passenger, Pedestrian</li>
+                    <li>Vehicle Types: Car, Truck, SUV, etc.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Example queries
+const examples = {
+    select: `-- Select query with JOIN
+SELECT a.accident_id, a.report_no, a.severity, l.city, l.state
+FROM Accident a
+JOIN Location l ON a.location_id = l.location_id
+WHERE a.severity = 'Fatal'
+ORDER BY a.occurred_at DESC
+LIMIT 10;`,
+    
+    insert: `-- Insert new location
+INSERT INTO Location (latitude, longitude, city, state, road_name)
+VALUES (40.7128, -74.0060, 'New York', 'NY', 'Broadway');`,
+    
+    comments: `-- This query demonstrates comments
+-- The following line is a single line comment
+SELECT * FROM Accident LIMIT 5;
+
+/* This is a 
+   multi-line comment
+   that spans multiple lines */
+SELECT * FROM Vehicle LIMIT 5;
+
+-- You can also use inline comments
+SELECT accident_id, severity -- selecting important columns
+FROM Accident 
+WHERE severity = 'Fatal'; -- only fatal accidents`,
+
+    multi: `-- Execute multiple queries at once
+-- Query 1: Get accidents
+SELECT * FROM Accident LIMIT 3;
+
+-- Query 2: Get locations
+SELECT * FROM Location LIMIT 3;
+
+-- Query 3: Get vehicles
+SELECT * FROM Vehicle LIMIT 3;`,
+
+    join: `SELECT 
+    a.report_no,
+    a.occurred_at,
+    l.city,
+    COUNT(v.vehicle_id) as vehicle_count,
+    COUNT(p.person_id) as person_count
+FROM Accident a
+LEFT JOIN Location l ON a.location_id = l.location_id
+LEFT JOIN Vehicle v ON a.accident_id = v.accident_id
+LEFT JOIN Person p ON a.accident_id = p.accident_id
+GROUP BY a.accident_id
+ORDER BY a.occurred_at DESC
+LIMIT 20;`
+};
+
+// Load example query
+function loadExample(type) {
+    document.getElementById('sqlEditor').value = examples[type];
+}
+
+// Clear editor
+function clearEditor() {
+    document.getElementById('sqlEditor').value = '';
+    document.getElementById('resultPanel').style.display = 'none';
+    document.getElementById('errorPanel').style.display = 'none';
+}
+
+// Toggle comment for selected lines
+function toggleComment() {
+    const editor = document.getElementById('sqlEditor');
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    const value = editor.value;
+    
+    // Get selected text or current line
+    let selectedText = value.substring(start, end);
+    let isSelection = selectedText.length > 0;
+    
+    if (!isSelection) {
+        // Get current line
+        const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+        const lineEnd = value.indexOf('\n', start);
+        const actualEnd = lineEnd === -1 ? value.length : lineEnd;
+        selectedText = value.substring(lineStart, actualEnd);
+        
+        // Toggle comment on the line
+        let newText;
+        if (selectedText.trim().startsWith('--')) {
+            newText = selectedText.replace(/^\s*--\s?/, '');
+        } else {
+            newText = '-- ' + selectedText;
+        }
+        
+        editor.value = value.substring(0, lineStart) + newText + value.substring(actualEnd);
+        editor.setSelectionRange(lineStart, lineStart + newText.length);
+    } else {
+        // Toggle comment on selection
+        const lines = selectedText.split('\n');
+        const allCommented = lines.every(line => line.trim().startsWith('--'));
+        
+        let newText;
+        if (allCommented) {
+            newText = lines.map(line => line.replace(/^\s*--\s?/, '')).join('\n');
+        } else {
+            newText = lines.map(line => line.trim() ? '-- ' + line : line).join('\n');
+        }
+        
+        editor.value = value.substring(0, start) + newText + value.substring(end);
+        editor.setSelectionRange(start, start + newText.length);
+    }
+    
+    editor.focus();
+}
+
+// Execute query
+async function executeQuery() {
+    const query = document.getElementById('sqlEditor').value.trim();
+    
+    if (!query) {
+        alert('Please enter a SQL query');
+        return;
+    }
+    
+    // Show loading state
+    const runBtn = document.querySelector('.editor-toolbar .btn-primary');
+    const originalText = runBtn.innerHTML;
+    runBtn.innerHTML = '<span class="icon">⏳</span> Running...';
+    runBtn.disabled = true;
+    
+    try {
+        const response = await fetch('/api/execute-sql', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: query })
+        });
+        
+        const data = await response.json();
+        
+        // Hide error panel
+        document.getElementById('errorPanel').style.display = 'none';
+        
+        if (data.success) {
+            displayResults(data);
+        } else {
+            displayError(data.error);
+        }
+    } catch (error) {
+        displayError('Network error: ' + error.message);
+    } finally {
+        // Restore button
+        runBtn.innerHTML = originalText;
+        runBtn.disabled = false;
+    }
+}
+
+// Display query results (supports multiple queries)
+function displayResults(data) {
+    const resultPanel = document.getElementById('resultPanel');
+    const resultContainer = document.getElementById('resultContainer');
+    
+    let html = '';
+    
+    // Show summary
+    html += `
+        <div class="execution-summary">
+            <h4>Execution Summary</h4>
+            <p><strong>Total Queries:</strong> ${data.query_count}</p>
+            <p><strong>Total Time:</strong> ${data.total_execution_time}</p>
+        </div>
+    `;
+    
+    // Display each query result
+    data.results.forEach((result, index) => {
+        html += `
+            <div class="query-result-box">
+                <div class="query-header">
+                    <h5>Query ${result.query_number} <span class="query-type-badge">${result.query_type}</span></h5>
+                    <div class="query-meta">
+                        <span>⏱️ ${result.execution_time}</span>
+                        <span>📊 ${result.row_count} rows</span>
+                    </div>
+                </div>
+                <div class="executed-query">
+                    <code>${escapeHtml(result.query)}</code>
+                </div>
+        `;
+        
+        if (result.query_type === 'SELECT') {
+            if (result.results && result.results.length > 0) {
+                html += createResultsTable(result.results, result.columns);
+            } else {
+                html += '<p class="no-results">Query executed successfully. No rows returned.</p>';
+            }
+        } else {
+            // For INSERT, UPDATE, DELETE
+            html += `
+                <div class="dml-result">
+                    <p class="success-message">✓ Query executed successfully!</p>
+                    <p><strong>Rows affected:</strong> ${result.row_count}</p>
+                </div>
+            `;
+        }
+        
+        html += '</div>';
+    });
+    
+    resultContainer.innerHTML = html;
+    resultPanel.style.display = 'block';
+    resultPanel.scrollIntoView({ behavior: 'smooth' });
+}
+
+// Escape HTML for display
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// Legacy display function for backward compatibility
+function displayResultLegacy(data) {
+    const resultPanel = document.getElementById('resultPanel');
+    const resultContainer = document.getElementById('resultContainer');
+    
+    // Update execution info
+    document.getElementById('executionTime').textContent = `⏱️ ${data.execution_time}`;
+    document.getElementById('rowCount').textContent = `📊 ${data.row_count} rows`;
+    document.getElementById('queryType').textContent = data.query_type;
+    
+    // Display results based on query type
+    if (data.query_type === 'SELECT') {
+        if (data.results && data.results.length > 0) {
+            resultContainer.innerHTML = createResultsTable(data.results, data.columns);
+        } else {
+            resultContainer.innerHTML = '<p class="no-results">Query executed successfully. No rows returned.</p>';
+        }
+    } else {
+        // For INSERT, UPDATE, DELETE
+        resultContainer.innerHTML = `
+            <div class="dml-result">
+                <p class="success-message">✓ Query executed successfully!</p>
+                <p><strong>Rows affected:</strong> ${data.row_count}</p>
+            </div>
+        `;
+    }
+    
+    resultPanel.style.display = 'block';
+    resultPanel.scrollIntoView({ behavior: 'smooth' });
+}
+
+// Create results table
+function createResultsTable(results, columns) {
+    if (!columns || columns.length === 0) {
+        return '<p>No columns to display</p>';
+    }
+    
+    let html = '<div class="table-container"><table class="data-table result-table"><thead><tr>';
+    columns.forEach(col => {
+        html += `<th>${col}</th>`;
+    });
+    html += '</tr></thead><tbody>';
+    
+    results.forEach(row => {
+        html += '<tr>';
+        columns.forEach(col => {
+            const value = row[col];
+            html += `<td>${formatValue(value)}</td>`;
+        });
+        html += '</tr>';
+    });
+    
+    html += '</tbody></table></div>';
+    return html;
+}
+
+// Format cell value
+function formatValue(value) {
+    if (value === null || value === undefined) {
+        return '<span class="null-value">NULL</span>';
+    }
+    if (typeof value === 'boolean') {
+        return value ? 'TRUE' : 'FALSE';
+    }
+    if (typeof value === 'object' && value instanceof Date) {
+        return value.toLocaleString();
+    }
+    return String(value);
+}
+
+// Display error
+function displayError(message) {
+    document.getElementById('errorMessage').textContent = message;
+    document.getElementById('errorPanel').style.display = 'block';
+    document.getElementById('resultPanel').style.display = 'none';
+    document.getElementById('errorPanel').scrollIntoView({ behavior: 'smooth' });
+}
+
+// Keyboard shortcut: Ctrl+Enter to execute
+document.getElementById('sqlEditor').addEventListener('keydown', function(e) {
+    if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        executeQuery();
+    }
+});
+</script>
+{% endblock %}

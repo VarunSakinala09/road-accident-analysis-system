@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}ER Diagram - Road Accident Analysis System{% endblock %}
+
+{% block content %}
+<div class="er-page">
+    <h2>Entity-Relationship Diagram</h2>
+    
+    <div class="er-description">
+        <h3>Relationship Summary</h3>
+        <table class="relationship-table">
+            <thead>
+                <tr>
+                    <th>Relationship</th>
+                    <th>Cardinality</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Location → Accident</td>
+                    <td>1 : M</td>
+                    <td>One location can have multiple accidents</td>
+                </tr>
+                <tr>
+                    <td>Weather → Accident</td>
+                    <td>1 : M</td>
+                    <td>One weather record can apply to multiple accidents</td>
+                </tr>
+                <tr>
+                    <td>Accident → Vehicle</td>
+                    <td>1 : M</td>
+                    <td>One accident can involve multiple vehicles</td>
+                </tr>
+                <tr>
+                    <td>Accident → Person</td>
+                    <td>1 : M</td>
+                    <td>One accident can involve multiple persons</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="er-diagram-container">
+        <h3>Visual ER Diagram</h3>
+        <div class="mermaid">
+{{ diagram }}
+        </div>
+    </div>
+
+    <div class="entity-details">
+        <h3>Entity Details</h3>
+        <div class="entity-grid">
+            <div class="entity-card">
+                <h4>Location</h4>
+                <p>Stores geographical and address information where accidents occur.</p>
+                <ul>
+                    <li><strong>PK:</strong> location_id</li>
+                    <li>latitude, longitude coordinates</li>
+                    <li>Address hierarchy (road, city, district, state)</li>
+                </ul>
+            </div>
+            <div class="entity-card">
+                <h4>Weather</h4>
+                <p>Contains meteorological conditions at specific times and locations.</p>
+                <ul>
+                    <li><strong>PK:</strong> weather_id</li>
+                    <li>Temperature, precipitation, visibility</li>
+                    <li>Wind speed and weather description</li>
+                </ul>
+            </div>
+            <div class="entity-card">
+                <h4>Accident</h4>
+                <p>Core entity storing accident incident details and statistics.</p>
+                <ul>
+                    <li><strong>PK:</strong> accident_id</li>
+                    <li><strong>FK:</strong> location_id, weather_id</li>
+                    <li>Severity, collision type, conditions</li>
+                    <li>Vehicle/person counts, damage estimates</li>
+                </ul>
+            </div>
+            <div class="entity-card">
+                <h4>Vehicle</h4>
+                <p>Information about vehicles involved in accidents.</p>
+                <ul>
+                    <li><strong>PK:</strong> vehicle_id</li>
+                    <li><strong>FK:</strong> accident_id</li>
+                    <li>Type, make, model, year</li>
+                </ul>
+            </div>
+            <div class="entity-card">
+                <h4>Person</h4>
+                <p>Individuals involved in accidents (drivers, passengers, pedestrians).</p>
+                <ul>
+                    <li><strong>PK:</strong> person_id</li>
+                    <li><strong>FK:</strong> accident_id</li>
+                    <li>Role, age, sex, injury severity</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

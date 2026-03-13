@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Concurrency Control - Road Accident Analysis System{% endblock %}
+
+{% block content %}
+<div class="concurrency-page">
+    <h2>Concurrency Control & Deadlock</h2>
+    <p class="subtitle">Understanding lock-based concurrency and deadlock resolution</p>
+
+    <!-- Lock Types -->
+    <div class="card">
+        <h3>🔒 Types of Locks</h3>
+        <div class="lock-types">
+            <div class="lock-card">
+                <h4>Shared Lock (S)</h4>
+                <p>Multiple transactions can read simultaneously</p>
+                <div class="lock-icon">👁️</div>
+                <code>SELECT * FROM Accident;</code>
+            </div>
+            <div class="lock-card">
+                <h4>Exclusive Lock (X)</h4>
+                <p>Only one transaction can write</p>
+                <div class="lock-icon">✏️</div>
+                <code>UPDATE Accident SET severity='Fatal';</code>
+            </div>
+        </div>
+    </div>
+
+    <!-- Concurrency Simulation -->
+    <div class="card">
+        <h3>⚡ Concurrent Transactions Simulation</h3>
+        
+        <div class="simulation-container">
+            <div class="transaction-timeline">
+                <h4>Scenario: Two Users Updating Same Record</h4>
+                
+                <div class="timeline">
+                    <div class="timeline-row">
+                        <div class="time-label">T1</div>
+                        <div class="transaction-a">
+                            <div class="step">START TRANSACTION</div>
+                            <div class="step lock">🔒 Lock Accident #5</div>
+                            <div class="step">UPDATE severity='Severe'</div>
+                            <div class="step unlock">🔓 Unlock</div>
+                            <div class="step commit">COMMIT</div>
+                        </div>
+                    </div>
+                    
+                    <div class="timeline-row">
+                        <div class="time-label">T2</div>
+                        <div class="transaction-b">
+                            <div class="step wait">⏳ Wait...</div>
+                            <div class="step">START TRANSACTION</div>
+                            <div class="step lock">🔒 Lock Accident #5</div>
+                            <div class="step">UPDATE severity='Minor'</div>
+                            <div class="step commit">COMMIT</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="explanation">
+                    <p><strong>Result:</strong> Transaction B waits until Transaction A releases the lock.</p>
+                    <p>This ensures data consistency and prevents lost updates.</p>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary" onclick="runSimulation()">Run Simulation</button>
+            <div id="simulationResult"></div>
+        </div>
+    </div>
+
+    <!-- Isolation Levels -->
+    <div class="card">
+        <h3>🛡️ Isolation Levels</h3>
+        
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Level</th>
+                    <th>Dirty Read</th>
+                    <th>Non-Repeatable</th>
+                    <th>Phantom</th>
+                    <th>Use Case</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>READ UNCOMMITTED</td>
+                    <td>❌ Allowed</td>
+                    <td>❌ Allowed</td>
+                    <td>❌ Allowed</td>
+                    <td>Reporting (approximate)</td>
+                </tr>
+                <tr>
+                    <td>READ COMMITTED</td>
+                    <td>✓ Prevented</td>
+                    <td>❌ Allowed</td>
+                    <td>❌ Allowed</td>
+                    <td>General purpose</td>
+                </tr>
+                <tr class="highlight">
+                    <td>REPEATABLE READ (Default)</td>
+                    <td>✓ Prevented</td>
+                    <td>✓ Prevented</td>
+                    <td>❌ Allowed</td>
+                    <td>Financial transactions</td>
+                </tr>
+                <tr>
+                    <td>SERIALIZABLE</td>
+                    <td>✓ Prevented</td>
+                    <td>✓ Prevented</td>
+                    <td>✓ Prevented</td>
+                    <td>Critical operations</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Best Practices -->
+    <div class="card">
+        <h3>✅ Concurrency Best Practices</h3>
+        <div class="best-practices">
+            <div class="practice">
+                <span class="icon">1️⃣</span>
+                <p>Keep transactions as short as possible</p>
+            </div>
+            <div class="practice">
+                <span class="icon">2️⃣</span>
+                <p>Access tables in consistent order to prevent deadlocks</p>
+            </div>
+            <div class="practice">
+                <span class="icon">3️⃣</span>
+                <p>Use appropriate isolation level for your use case</p>
+            </div>
+            <div class="practice">
+                <span class="icon">4️⃣</span>
+                <p>Handle deadlock errors and retry transactions</p>
+            </div>
+            <div class="practice">
+                <span class="icon">5️⃣</span>
+                <p>Use indexes to reduce lock contention</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function runSimulation() {
+    const resultDiv = document.getElementById('simulationResult');
+    resultDiv.innerHTML = '<p>⏳ Running simulation...</p>';
+    
+    try {
+        const response = await fetch('/api/simulate-concurrency', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            resultDiv.innerHTML = `
+                <div class="simulation-success">
+                    <p>✅ ${data.message}</p>
+                    <p><strong>Explanation:</strong> ${data.explanation}</p>
+                </div>
+            `;
+        }
+    } catch (error) {
+        resultDiv.innerHTML = `<p class="error">Simulation failed: ${error.message}</p>`;
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Normalization Analysis - Road Accident Analysis System{% endblock %}
+
+{% block content %}
+<div class="normalization-page">
+    <h2>Database Normalization Analysis</h2>
+    
+    <div class="normalization-summary">
+        <h3>Normalization Status</h3>
+        <div class="status-grid">
+            <div class="status-card passed">
+                <div class="status-icon">✓</div>
+                <div class="status-title">1NF</div>
+                <div class="status-desc">First Normal Form</div>
+            </div>
+            <div class="status-card passed">
+                <div class="status-icon">✓</div>
+                <div class="status-title">2NF</div>
+                <div class="status-desc">Second Normal Form</div>
+            </div>
+            <div class="status-card passed">
+                <div class="status-icon">✓</div>
+                <div class="status-title">3NF</div>
+                <div class="status-desc">Third Normal Form</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="normalization-content">
+        {{ content | safe }}
+    </div>
+
+    <div class="normalization-checks">
+        <h3>Quick Verification</h3>
+        <div class="check-list">
+            <div class="check-item">
+                <span class="check-icon">✓</span>
+                <span>All attributes are atomic (indivisible)</span>
+            </div>
+            <div class="check-item">
+                <span class="check-icon">✓</span>
+                <span>No repeating groups in any table</span>
+            </div>
+            <div class="check-item">
+                <span class="check-icon">✓</span>
+                <span>All PKs are single-column (no partial dependencies)</span>
+            </div>
+            <div class="check-item">
+                <span class="check-icon">✓</span>
+                <span>No transitive dependencies detected</span>
+            </div>
+            <div class="check-item">
+                <span class="check-icon">✓</span>
+                <span>All non-key attributes depend only on primary key</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

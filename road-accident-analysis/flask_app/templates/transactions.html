@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+
+{% block title %}Transaction Management - Road Accident Analysis System{% endblock %}
+
+{% block content %}
+<div class="transactions-page">
+    <h2>Transaction Management</h2>
+    <p class="subtitle">Demonstrate ACID properties and transaction control</p>
+
+    <!-- Transaction State Diagram -->
+    <div class="card">
+        <h3>🔄 Transaction States</h3>
+        <div class="state-diagram">
+            <div class="state-flow">
+                <div class="state-box active">Active</div>
+                <div class="arrow">→</div>
+                <div class="state-box">Partially Committed</div>
+                <div class="arrow">→</div>
+                <div class="state-box committed">Committed</div>
+                <div class="arrow">→</div>
+                <div class="state-box">Terminated</div>
+            </div>
+            <div class="rollback-flow">
+                <div class="arrow rollback">↓ Rollback</div>
+                <div class="state-box failed">Failed</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Transaction Control Panel -->
+    <div class="card">
+        <h3>🎮 Transaction Control Panel</h3>
+        
+        <div class="transaction-controls">
+            <div class="control-buttons">
+                <button class="btn btn-primary" onclick="startTransaction()">
+                    <span class="icon">▶</span> START TRANSACTION
+                </button>
+                <button class="btn btn-success" onclick="commitTransaction()">
+                    <span class="icon">✓</span> COMMIT
+                </button>
+                <button class="btn btn-danger" onclick="rollbackTransaction()">
+                    <span class="icon">↩</span> ROLLBACK
+                </button>
+            </div>
+            
+            <div id="transactionStatus" class="transaction-status">
+                <p class="status-idle">No active transaction</p>
+            </div>
+        </div>
+
+        <!-- Sample Operations -->
+        <div class="sample-operations">
+            <h4>Sample Operations</h4>
+            <div class="operation-list">
+                <div class="operation-item">
+                    <code>INSERT INTO Accident (report_no, severity) VALUES ('RPT-2024-100', 'Minor');</code>
+                    <button class="btn btn-sm" onclick="addOperation(this)">Add</button>
+                </div>
+                <div class="operation-item">
+                    <code>UPDATE Accident SET severity='Serious' WHERE accident_id=1;</code>
+                    <button class="btn btn-sm" onclick="addOperation(this)">Add</button>
+                </div>
+                <div class="operation-item">
+                    <code>DELETE FROM Vehicle WHERE vehicle_id=5;</code>
+                    <button class="btn btn-sm" onclick="addOperation(this)">Add</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transaction Log -->
+        <div class="transaction-log">
+            <h4>Transaction Log</h4>
+            <div id="operationQueue" class="operation-queue">
+                <p class="empty">No operations in queue</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Commit vs Rollback Demo -->
+    <div class="card">
+        <h3>📊 COMMIT vs ROLLBACK Demo</h3>
+        
+        <div class="demo-comparison">
+            <div class="demo-section">
+                <h4>COMMIT Example</h4>
+                <div class="code-block">
+<pre>START TRANSACTION;
+
+UPDATE Accident 
+SET severity='Fatal' 
+WHERE accident_id=10;
+
+INSERT INTO Vehicle 
+(accident_id, vehicle_type) 
+VALUES (10, 'Truck');
+
+COMMIT; -- Changes saved ✅</pre>
+                </div>
+                <p class="result success">✅ Changes are permanently saved to database</p>
+            </div>
+            
+            <div class="demo-section">
+                <h4>ROLLBACK Example</h4>
+                <div class="code-block">
+<pre>START TRANSACTION;
+
+DELETE FROM Vehicle 
+WHERE vehicle_id=15;
+
+UPDATE Accident 
+SET num_vehicles = num_vehicles - 1 
+WHERE accident_id=5;
+
+ROLLBACK; -- Changes undone ❌</pre>
+                </div>
+                <p class="result failure">❌ All changes are undone, database restored to previous state</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recovery Demo -->
+    <div class="card">
+        <h3>🛡️ Database Recovery</h3>
+        <div class="recovery-demo">
+            <div class="recovery-step">
+                <div class="step-num">1</div>
+                <div class="step-content">
+                    <h5>Before Transaction</h5>
+                    <p>Database is in consistent state</p>
+                </div>
+            </div>
+            <div class="recovery-step">
+                <div class="step-num">2</div>
+                <div class="step-content">
+                    <h5>During Transaction</h5>
+                    <p>Changes are made but not yet committed</p>
+                </div>
+            </div>
+            <div class="recovery-step">
+                <div class="step-num">3</div>
+                <div class="step-content">
+                    <h5>System Failure</h5>
+                    <p>Power outage or crash occurs</p>
+                </div>
+            </div>
+            <div class="recovery-step">
+                <div class="step-num">4</div>
+                <div class="step-content">
+                    <h5>Recovery</h5>
+                    <p>Uncommitted transactions are rolled back automatically</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let transactionActive = false;
+let operations = [];
+
+function updateStatus(message, type = 'info') {
+    const statusDiv = document.getElementById('transactionStatus');
+    statusDiv.innerHTML = `<p class="status-${type}">${message}</p>`;
+}
+
+function startTransaction() {
+    transactionActive = true;
+    operations = [];
+    updateStatus('🟢 Transaction STARTED - Add operations and then COMMIT or ROLLBACK', 'active');
+    updateOperationQueue();
+}
+
+async function commitTransaction() {
+    if (!transactionActive) {
+        alert('No active transaction. Start a transaction first.');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/transaction', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ operation: 'commit', queries: operations })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            updateStatus('✅ Transaction COMMITTED successfully!', 'success');
+            transactionActive = false;
+            operations = [];
+            updateOperationQueue();
+        } else {
+            updateStatus('❌ Error: ' + data.error, 'error');
+        }
+    } catch (error) {
+        updateStatus('❌ Failed: ' + error.message, 'error');
+    }
+}
+
+async function rollbackTransaction() {
+    if (!transactionActive) {
+        alert('No active transaction to rollback.');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/transaction', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ operation: 'rollback' })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            updateStatus('↩️ Transaction ROLLED BACK - All changes undone', 'warning');
+            transactionActive = false;
+            operations = [];
+            updateOperationQueue();
+        } else {
+            updateStatus('❌ Error: ' + data.error, 'error');
+        }
+    } catch (error) {
+        updateStatus('❌ Failed: ' + error.message, 'error');
+    }
+}
+
+function addOperation(btn) {
+    if (!transactionActive) {
+        alert('Start a transaction first!');
+        return;
+    }
+    
+    const code = btn.previousElementSibling.textContent;
+    operations.push(code);
+    updateOperationQueue();
+}
+
+function updateOperationQueue() {
+    const queueDiv = document.getElementById('operationQueue');
+    if (operations.length === 0) {
+        queueDiv.innerHTML = '<p class="empty">No operations in queue</p>';
+    } else {
+        queueDiv.innerHTML = operations.map((op, i) => `
+            <div class="queued-operation">
+                <span class="op-num">${i + 1}.</span>
+                <code>${op}</code>
+            </div>
+        `).join('');
+    }
+}
+</script>
+{% endblock %}

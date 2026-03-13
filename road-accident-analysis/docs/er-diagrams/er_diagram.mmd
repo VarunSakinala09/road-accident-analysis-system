@@ -1,0 +1,66 @@
+erDiagram
+    LOCATION ||--o{ ACCIDENT : "occurs_at"
+    WEATHER ||--o{ ACCIDENT : "conditions_during"
+    ACCIDENT ||--o{ VEHICLE : "involves"
+    ACCIDENT ||--o{ PERSON : "involves"
+
+    LOCATION {
+        int location_id PK
+        decimal latitude
+        decimal longitude
+        string wkt
+        string road_name
+        string city
+        string district
+        string state
+        string postal_code
+    }
+
+    WEATHER {
+        int weather_id PK
+        datetime observed_at
+        decimal latitude
+        decimal longitude
+        decimal temp_c
+        decimal precipitation_mm
+        int visibility_m
+        decimal wind_speed_mps
+        string weather_desc
+    }
+
+    ACCIDENT {
+        int accident_id PK
+        string report_no UK
+        datetime occurred_at
+        int location_id FK
+        string severity
+        string collision_type
+        string road_condition
+        string light_condition
+        int weather_id FK
+        boolean alcohol_involved_flag
+        int response_time_minutes
+        decimal estimated_damage
+        int num_vehicles
+        int num_injured
+        int num_fatalities
+        datetime created_at
+    }
+
+    VEHICLE {
+        int vehicle_id PK
+        int accident_id FK
+        string vehicle_type
+        string vehicle_make
+        string vehicle_model
+        int vehicle_year
+    }
+
+    PERSON {
+        int person_id PK
+        int accident_id FK
+        string role
+        int age
+        string sex
+        string injury_severity
+    }

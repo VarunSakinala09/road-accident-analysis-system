@@ -1,0 +1,1290 @@
+{% extends "base.html" %}
+
+{% block title %}Data Explorer - Road Accident Analysis System{% endblock %}
+
+{% block content %}
+<div class="data-explorer">
+    <h2>Data Explorer</h2>
+    <p class="subtitle">Search, filter, and analyze accident data without writing SQL</p>
+
+    {% if error %}
+    <div class="alert alert-error">
+        <strong>Error:</strong> {{ error }}
+    </div>
+    {% endif %}
+
+    <!-- Filter Panel -->
+    <div class="filter-panel">
+        <h3>Filters</h3>
+        <form id="searchForm">
+            <div class="filter-grid">
+                <div class="filter-group">
+                    <label for="city">City</label>
+                    <select id="city" name="city">
+                        <option value="">All Cities</option>
+                        {% for city in cities %}
+                        <option value="{{ city }}">{{ city }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="district">District</label>
+                    <select id="district" name="district">
+                        <option value="">All Districts</option>
+                        {% for district in districts %}
+                        <option value="{{ district }}">{{ district }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="state">State</label>
+                    <select id="state" name="state">
+                        <option value="">All States</option>
+                        {% for state in states %}
+                        <option value="{{ state }}">{{ state }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="severity">Severity</label>
+                    <select id="severity" name="severity">
+                        <option value="">All Severities</option>
+                        {% for severity in severities %}
+                        <option value="{{ severity }}">{{ severity }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="collision_type">Collision Type</label>
+                    <select id="collision_type" name="collision_type">
+                        <option value="">All Types</option>
+                        {% for type in collision_types %}
+                        <option value="{{ type }}">{{ type }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="vehicle_type">Vehicle Type</label>
+                    <select id="vehicle_type" name="vehicle_type">
+                        <option value="">All Vehicles</option>
+                        {% for type in vehicle_types %}
+                        <option value="{{ type }}">{{ type }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="weather_condition">Weather Condition</label>
+                    <select id="weather_condition" name="weather_condition">
+                        <option value="">All Weather</option>
+                        {% for weather in weather_conditions %}
+                        <option value="{{ weather }}">{{ weather }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="filter-group date-range">
+                    <label>Date Range</label>
+                    <div class="date-inputs">
+                        <input type="date" id="date_from" name="date_from" placeholder="From">
+                        <span>to</span>
+                        <input type="date" id="date_to" name="date_to" placeholder="To">
+                    </div>
+                </div>
+            </div>
+
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-primary">
+                    <span class="icon">🔍</span> Search
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="clearFilters()">
+                    <span class="icon">✕</span> Clear
+                </button>
+                <button type="button" class="btn btn-success" onclick="showAddModal()">
+                    <span class="icon">+</span> Add Accident
+                </button>
+                <button type="button" class="btn btn-info" onclick="showAddRecordModal()">
+                    <span class="icon">📋</span> Add Record
+                </button>
+                <button type="button" class="btn btn-spreadsheet" onclick="openSpreadsheetModal()">
+                    <span class="icon">📊</span> Spreadsheet Editor
+                </button>
+                <button type="button" class="btn btn-warning" onclick="window.location.href='/sql-playground'">
+                    <span class="icon">⚡</span> SQL Playground
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Analytics Summary -->
+    <div id="analyticsPanel" class="analytics-panel" style="display: none;">
+        <h3>Summary Analytics</h3>
+        <div class="analytics-grid">
+            <div class="analytics-card">
+                <div class="analytics-value" id="totalAccidents">0</div>
+                <div class="analytics-label">Total Accidents</div>
+            </div>
+            <div class="analytics-card">
+                <div class="analytics-value" id="avgInjuries">0</div>
+                <div class="analytics-label">Avg Injuries</div>
+            </div>
+            <div class="analytics-card">
+                <div class="analytics-value" id="totalFatalities">0</div>
+                <div class="analytics-label">Total Fatalities</div>
+            </div>
+            <div class="analytics-card">
+                <div class="analytics-value" id="totalDamage">$0</div>
+                <div class="analytics-label">Total Damage</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SQL Query Display -->
+    <div id="sqlPanel" class="sql-panel" style="display: none;">
+        <h3>Generated SQL Query</h3>
+        <pre class="sql-code"><code id="sqlQuery"></code></pre>
+    </div>
+
+    <!-- Results Table -->
+    <div id="resultsPanel" class="results-panel" style="display: none;">
+        <h3>Search Results</h3>
+        <div class="table-container">
+            <table id="resultsTable" class="data-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Report No</th>
+                        <th>Date/Time</th>
+                        <th>Location</th>
+                        <th>Severity</th>
+                        <th>Collision Type</th>
+                        <th>Weather</th>
+                        <th>Vehicles</th>
+                        <th>Injured</th>
+                        <th>Fatalities</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="resultsBody">
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination" id="pagination"></div>
+    </div>
+
+    <!-- No Results Message -->
+    <div id="noResults" class="no-results" style="display: none;">
+        <p>No accidents found matching your criteria.</p>
+    </div>
+</div>
+
+<!-- Add Accident Modal -->
+<div id="addModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Add New Accident</h3>
+            <button class="close-btn" onclick="closeAddModal()">&times;</button>
+        </div>
+        <form id="addForm">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Report Number *</label>
+                    <input type="text" name="report_no" required>
+                </div>
+                <div class="form-group">
+                    <label>Date & Time *</label>
+                    <input type="datetime-local" name="occurred_at" required>
+                </div>
+                <div class="form-group">
+                    <label>Severity *</label>
+                    <select name="severity" required>
+                        <option value="">Select...</option>
+                        <option value="Minor">Minor</option>
+                        <option value="Serious">Serious</option>
+                        <option value="Fatal">Fatal</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Collision Type</label>
+                    <input type="text" name="collision_type">
+                </div>
+                <div class="form-group">
+                    <label>Road Condition</label>
+                    <input type="text" name="road_condition">
+                </div>
+                <div class="form-group">
+                    <label>Light Condition</label>
+                    <input type="text" name="light_condition">
+                </div>
+                <div class="form-group">
+                    <label>City</label>
+                    <input type="text" name="city">
+                </div>
+                <div class="form-group">
+                    <label>District</label>
+                    <input type="text" name="district">
+                </div>
+                <div class="form-group">
+                    <label>State</label>
+                    <input type="text" name="state">
+                </div>
+                <div class="form-group">
+                    <label>Road Name</label>
+                    <input type="text" name="road_name">
+                </div>
+                <div class="form-group">
+                    <label>Latitude</label>
+                    <input type="number" step="0.000001" name="latitude">
+                </div>
+                <div class="form-group">
+                    <label>Longitude</label>
+                    <input type="number" step="0.000001" name="longitude">
+                </div>
+                <div class="form-group">
+                    <label>Number of Vehicles</label>
+                    <input type="number" name="num_vehicles" value="0">
+                </div>
+                <div class="form-group">
+                    <label>Number Injured</label>
+                    <input type="number" name="num_injured" value="0">
+                </div>
+                <div class="form-group">
+                    <label>Number of Fatalities</label>
+                    <input type="number" name="num_fatalities" value="0">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="submit" class="btn btn-primary">Save Accident</button>
+                <button type="button" class="btn btn-secondary" onclick="closeAddModal()">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Modal -->
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Edit Accident</h3>
+            <button class="close-btn" onclick="closeEditModal()">&times;</button>
+        </div>
+        <form id="editForm">
+            <input type="hidden" name="accident_id" id="editAccidentId">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Severity</label>
+                    <select name="severity" id="editSeverity">
+                        <option value="Minor">Minor</option>
+                        <option value="Serious">Serious</option>
+                        <option value="Fatal">Fatal</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Collision Type</label>
+                    <input type="text" name="collision_type" id="editCollisionType">
+                </div>
+                <div class="form-group">
+                    <label>Road Condition</label>
+                    <input type="text" name="road_condition" id="editRoadCondition">
+                </div>
+                <div class="form-group">
+                    <label>Number Injured</label>
+                    <input type="number" name="num_injured" id="editNumInjured">
+                </div>
+                <div class="form-group">
+                    <label>Number of Fatalities</label>
+                    <input type="number" name="num_fatalities" id="editNumFatalities">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="submit" class="btn btn-primary">Update</button>
+                <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Add Record Modal (Vehicle, Person, Location, Weather) -->
+<div id="addRecordModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Add New Record</h3>
+            <button class="close-btn" onclick="closeAddRecordModal()">&times;</button>
+        </div>
+        
+        <!-- Record Type Tabs -->
+        <div class="record-tabs">
+            <button class="tab-btn active" onclick="switchTab('vehicle')">Vehicle</button>
+            <button class="tab-btn" onclick="switchTab('person')">Person</button>
+            <button class="tab-btn" onclick="switchTab('location')">Location</button>
+            <button class="tab-btn" onclick="switchTab('weather')">Weather</button>
+        </div>
+        
+        <!-- Vehicle Form -->
+        <form id="vehicleForm" class="record-form">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Accident *</label>
+                    <select name="accident_id" id="vehicleAccidentId" required>
+                        <option value="">Select Accident...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Vehicle Type</label>
+                    <input type="text" name="vehicle_type" placeholder="e.g., Sedan, SUV, Truck">
+                </div>
+                <div class="form-group">
+                    <label>Make</label>
+                    <input type="text" name="vehicle_make" placeholder="e.g., Toyota, Ford">
+                </div>
+                <div class="form-group">
+                    <label>Model</label>
+                    <input type="text" name="vehicle_model" placeholder="e.g., Camry, F-150">
+                </div>
+                <div class="form-group">
+                    <label>Year</label>
+                    <input type="number" name="vehicle_year" placeholder="e.g., 2020">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="submit" class="btn btn-primary">Add Vehicle</button>
+                <button type="button" class="btn btn-secondary" onclick="closeAddRecordModal()">Cancel</button>
+            </div>
+        </form>
+        
+        <!-- Person Form -->
+        <form id="personForm" class="record-form" style="display: none;">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Accident *</label>
+                    <select name="accident_id" id="personAccidentId" required>
+                        <option value="">Select Accident...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Role</label>
+                    <select name="role">
+                        <option value="">Select...</option>
+                        <option value="Driver">Driver</option>
+                        <option value="Passenger">Passenger</option>
+                        <option value="Pedestrian">Pedestrian</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Age</label>
+                    <input type="number" name="age" placeholder="e.g., 35">
+                </div>
+                <div class="form-group">
+                    <label>Sex</label>
+                    <select name="sex">
+                        <option value="">Select...</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Injury Severity</label>
+                    <select name="injury_severity">
+                        <option value="">Select...</option>
+                        <option value="None">None</option>
+                        <option value="Minor">Minor</option>
+                        <option value="Serious">Serious</option>
+                        <option value="Fatal">Fatal</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="submit" class="btn btn-primary">Add Person</button>
+                <button type="button" class="btn btn-secondary" onclick="closeAddRecordModal()">Cancel</button>
+            </div>
+        </form>
+        
+        <!-- Location Form -->
+        <form id="locationForm" class="record-form" style="display: none;">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Latitude</label>
+                    <input type="number" step="0.000001" name="latitude" placeholder="e.g., 40.7128">
+                </div>
+                <div class="form-group">
+                    <label>Longitude</label>
+                    <input type="number" step="0.000001" name="longitude" placeholder="e.g., -74.0060">
+                </div>
+                <div class="form-group">
+                    <label>Road Name</label>
+                    <input type="text" name="road_name" placeholder="e.g., Broadway">
+                </div>
+                <div class="form-group">
+                    <label>City</label>
+                    <input type="text" name="city" placeholder="e.g., New York">
+                </div>
+                <div class="form-group">
+                    <label>District</label>
+                    <input type="text" name="district" placeholder="e.g., Manhattan">
+                </div>
+                <div class="form-group">
+                    <label>State</label>
+                    <input type="text" name="state" placeholder="e.g., NY">
+                </div>
+                <div class="form-group">
+                    <label>Postal Code</label>
+                    <input type="text" name="postal_code" placeholder="e.g., 10001">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="submit" class="btn btn-primary">Add Location</button>
+                <button type="button" class="btn btn-secondary" onclick="closeAddRecordModal()">Cancel</button>
+            </div>
+        </form>
+        
+        <!-- Weather Form -->
+        <form id="weatherForm" class="record-form" style="display: none;">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Observed At *</label>
+                    <input type="datetime-local" name="observed_at" required>
+                </div>
+                <div class="form-group">
+                    <label>Latitude</label>
+                    <input type="number" step="0.000001" name="latitude" placeholder="e.g., 40.7128">
+                </div>
+                <div class="form-group">
+                    <label>Longitude</label>
+                    <input type="number" step="0.000001" name="longitude" placeholder="e.g., -74.0060">
+                </div>
+                <div class="form-group">
+                    <label>Temperature (°C)</label>
+                    <input type="number" step="0.1" name="temp_c" placeholder="e.g., 22.5">
+                </div>
+                <div class="form-group">
+                    <label>Precipitation (mm)</label>
+                    <input type="number" step="0.1" name="precipitation_mm" placeholder="e.g., 0.0">
+                </div>
+                <div class="form-group">
+                    <label>Visibility (m)</label>
+                    <input type="number" name="visibility_m" placeholder="e.g., 10000">
+                </div>
+                <div class="form-group">
+                    <label>Wind Speed (m/s)</label>
+                    <input type="number" step="0.1" name="wind_speed_mps" placeholder="e.g., 5.5">
+                </div>
+                <div class="form-group">
+                    <label>Weather Description</label>
+                    <input type="text" name="weather_desc" placeholder="e.g., Clear, Rainy">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="submit" class="btn btn-primary">Add Weather Record</button>
+                <button type="button" class="btn btn-secondary" onclick="closeAddRecordModal()">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Spreadsheet Editor Modal -->
+<div id="spreadsheetModal" class="modal spreadsheet-modal">
+    <div class="modal-content spreadsheet-content">
+        <div class="modal-header">
+            <h3>📊 Spreadsheet Data Entry</h3>
+            <button class="close-btn" onclick="closeSpreadsheetModal()">&times;</button>
+        </div>
+        
+        <div class="spreadsheet-toolbar">
+            <div class="table-selector">
+                <label>Select Table:</label>
+                <select id="spreadsheetTableSelect" onchange="loadSpreadsheetColumns()">
+                    <option value="">-- Select Table --</option>
+                    <option value="Vehicle">Vehicle</option>
+                    <option value="Person">Person</option>
+                    <option value="Location">Location</option>
+                    <option value="Weather">Weather</option>
+                </select>
+            </div>
+            <div class="spreadsheet-actions">
+                <button class="btn btn-secondary" onclick="addSpreadsheetRow()">
+                    <span class="icon">+</span> Add Row
+                </button>
+                <button class="btn btn-secondary" onclick="clearSpreadsheet()">
+                    <span class="icon">🗑️</span> Clear All
+                </button>
+                <button class="btn btn-primary" onclick="saveSpreadsheetData()">
+                    <span class="icon">💾</span> Save All Records
+                </button>
+            </div>
+        </div>
+        
+        <div class="spreadsheet-container">
+            <div id="spreadsheetGrid" class="spreadsheet-grid">
+                <p class="spreadsheet-placeholder">Select a table to start entering data</p>
+            </div>
+        </div>
+        
+        <div id="spreadsheetStatus" class="spreadsheet-status" style="display: none;"></div>
+        
+        <div class="spreadsheet-help">
+            <h4>💡 Tips:</h4>
+            <ul>
+                <li>Click on any cell to edit</li>
+                <li>Use Tab to move to next cell</li>
+                <li>Use Enter to move to next row</li>
+                <li>Copy-paste from Excel is supported</li>
+                <li>Required fields are marked with *</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentResults = [];
+let currentPage = 1;
+const itemsPerPage = 10;
+
+// Search form submission
+document.getElementById('searchForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await performSearch();
+});
+
+async function performSearch() {
+    const formData = {
+        city: document.getElementById('city').value,
+        district: document.getElementById('district').value,
+        state: document.getElementById('state').value,
+        severity: document.getElementById('severity').value,
+        collision_type: document.getElementById('collision_type').value,
+        vehicle_type: document.getElementById('vehicle_type').value,
+        weather_condition: document.getElementById('weather_condition').value,
+        date_from: document.getElementById('date_from').value,
+        date_to: document.getElementById('date_to').value
+    };
+
+    try {
+        const response = await fetch('/api/search-accidents', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            currentResults = data.results;
+            currentPage = 1;
+            
+            // Show SQL query
+            document.getElementById('sqlPanel').style.display = 'block';
+            document.getElementById('sqlQuery').textContent = data.sql;
+            
+            // Show analytics
+            document.getElementById('analyticsPanel').style.display = 'block';
+            document.getElementById('totalAccidents').textContent = data.analytics.total_accidents;
+            document.getElementById('avgInjuries').textContent = data.analytics.avg_injuries;
+            document.getElementById('totalFatalities').textContent = data.analytics.total_fatalities;
+            document.getElementById('totalDamage').textContent = '$' + data.analytics.total_damage.toLocaleString();
+            
+            // Show results
+            if (currentResults.length > 0) {
+                document.getElementById('resultsPanel').style.display = 'block';
+                document.getElementById('noResults').style.display = 'none';
+                renderTable();
+            } else {
+                document.getElementById('resultsPanel').style.display = 'none';
+                document.getElementById('noResults').style.display = 'block';
+            }
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Search failed: ' + error.message);
+    }
+}
+
+function renderTable() {
+    const tbody = document.getElementById('resultsBody');
+    const start = (currentPage - 1) * itemsPerPage;
+    const end = start + itemsPerPage;
+    const pageData = currentResults.slice(start, end);
+
+    tbody.innerHTML = pageData.map(accident => `
+        <tr>
+            <td>${accident.accident_id}</td>
+            <td>${accident.report_no || '-'}</td>
+            <td>${formatDate(accident.occurred_at)}</td>
+            <td>${accident.city || '-'}${accident.road_name ? ', ' + accident.road_name : ''}</td>
+            <td><span class="severity-badge severity-${accident.severity?.toLowerCase()}">${accident.severity || '-'}</span></td>
+            <td>${accident.collision_type || '-'}</td>
+            <td>${accident.weather_desc || '-'}</td>
+            <td>${accident.num_vehicles || 0}</td>
+            <td>${accident.num_injured || 0}</td>
+            <td>${accident.num_fatalities || 0}</td>
+            <td class="actions">
+                <button class="btn-icon" onclick="editAccident(${accident.accident_id})" title="Edit">✏️</button>
+                <button class="btn-icon" onclick="deleteAccident(${accident.accident_id})" title="Delete">🗑️</button>
+            </td>
+        </tr>
+    `).join('');
+
+    renderPagination();
+}
+
+function renderPagination() {
+    const totalPages = Math.ceil(currentResults.length / itemsPerPage);
+    const pagination = document.getElementById('pagination');
+    
+    if (totalPages <= 1) {
+        pagination.innerHTML = '';
+        return;
+    }
+
+    let html = '';
+    
+    // Previous button
+    html += `<button ${currentPage === 1 ? 'disabled' : ''} onclick="goToPage(${currentPage - 1})">Previous</button>`;
+    
+    // Page numbers
+    for (let i = 1; i <= totalPages; i++) {
+        if (i === currentPage) {
+            html += `<button class="active">${i}</button>`;
+        } else {
+            html += `<button onclick="goToPage(${i})">${i}</button>`;
+        }
+    }
+    
+    // Next button
+    html += `<button ${currentPage === totalPages ? 'disabled' : ''} onclick="goToPage(${currentPage + 1})">Next</button>`;
+    
+    pagination.innerHTML = html;
+}
+
+function goToPage(page) {
+    currentPage = page;
+    renderTable();
+}
+
+function formatDate(dateString) {
+    if (!dateString) return '-';
+    const date = new Date(dateString);
+    return date.toLocaleString();
+}
+
+function clearFilters() {
+    document.getElementById('searchForm').reset();
+    document.getElementById('resultsPanel').style.display = 'none';
+    document.getElementById('analyticsPanel').style.display = 'none';
+    document.getElementById('sqlPanel').style.display = 'none';
+    document.getElementById('noResults').style.display = 'none';
+}
+
+// Modal functions
+function showAddModal() {
+    document.getElementById('addModal').style.display = 'block';
+}
+
+function closeAddModal() {
+    document.getElementById('addModal').style.display = 'none';
+    document.getElementById('addForm').reset();
+}
+
+function closeEditModal() {
+    document.getElementById('editModal').style.display = 'none';
+}
+
+// Add accident form
+document.getElementById('addForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formData = Object.fromEntries(new FormData(e.target));
+    
+    try {
+        const response = await fetch('/api/accident', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            alert('Accident added successfully!');
+            closeAddModal();
+            performSearch();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Failed to add accident: ' + error.message);
+    }
+});
+
+// Edit accident
+async function editAccident(accidentId) {
+    try {
+        const response = await fetch(`/api/accident/${accidentId}`);
+        const data = await response.json();
+        
+        if (data.success && data.data) {
+            document.getElementById('editAccidentId').value = accidentId;
+            document.getElementById('editSeverity').value = data.data.severity || 'Minor';
+            document.getElementById('editCollisionType').value = data.data.collision_type || '';
+            document.getElementById('editRoadCondition').value = data.data.road_condition || '';
+            document.getElementById('editNumInjured').value = data.data.num_injured || 0;
+            document.getElementById('editNumFatalities').value = data.data.num_fatalities || 0;
+            
+            document.getElementById('editModal').style.display = 'block';
+        }
+    } catch (error) {
+        alert('Failed to load accident: ' + error.message);
+    }
+}
+
+// Edit form submission
+document.getElementById('editForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const accidentId = document.getElementById('editAccidentId').value;
+    const formData = Object.fromEntries(new FormData(e.target));
+    
+    try {
+        const response = await fetch(`/api/accident/${accidentId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            alert('Accident updated successfully!');
+            closeEditModal();
+            performSearch();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Failed to update accident: ' + error.message);
+    }
+});
+
+// Delete accident
+async function deleteAccident(accidentId) {
+    if (!confirm('Are you sure you want to delete this accident record?')) return;
+    
+    try {
+        const response = await fetch(`/api/accident/${accidentId}`, {
+            method: 'DELETE'
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            alert('Accident deleted successfully!');
+            performSearch();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Failed to delete accident: ' + error.message);
+    }
+}
+
+// Close modals when clicking outside
+window.onclick = function(event) {
+    if (event.target.classList.contains('modal')) {
+        event.target.style.display = 'none';
+    }
+}
+
+// ============================================================
+// ADD RECORD MODAL FUNCTIONS
+// ============================================================
+
+let currentTab = 'vehicle';
+
+function showAddRecordModal() {
+    document.getElementById('addRecordModal').style.display = 'block';
+    loadAccidentDropdowns();
+}
+
+function closeAddRecordModal() {
+    document.getElementById('addRecordModal').style.display = 'none';
+    document.querySelectorAll('.record-form').forEach(form => form.reset());
+}
+
+function switchTab(tab) {
+    currentTab = tab;
+    
+    // Update tab buttons
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    // Show corresponding form
+    document.querySelectorAll('.record-form').forEach(form => form.style.display = 'none');
+    document.getElementById(tab + 'Form').style.display = 'block';
+}
+
+async function loadAccidentDropdowns() {
+    try {
+        const response = await fetch('/api/accidents-list');
+        const data = await response.json();
+        
+        if (data.success) {
+            const options = data.accidents.map(a => 
+                `<option value="${a.accident_id}">${a.accident_id} - ${a.report_no}</option>`
+            ).join('');
+            
+            document.getElementById('vehicleAccidentId').innerHTML = '<option value="">Select Accident...</option>' + options;
+            document.getElementById('personAccidentId').innerHTML = '<option value="">Select Accident...</option>' + options;
+        }
+    } catch (error) {
+        console.error('Failed to load accidents:', error);
+    }
+}
+
+// Vehicle Form Submission
+document.getElementById('vehicleForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formData = Object.fromEntries(new FormData(e.target));
+    
+    try {
+        const response = await fetch('/api/vehicle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            alert(`Vehicle added successfully! ID: ${data.vehicle_id}, Rows affected: ${data.rows_affected}`);
+            e.target.reset();
+            closeAddRecordModal();
+            performSearch();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Failed to add vehicle: ' + error.message);
+    }
+});
+
+// Person Form Submission
+document.getElementById('personForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formData = Object.fromEntries(new FormData(e.target));
+    
+    try {
+        const response = await fetch('/api/person', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            alert(`Person added successfully! ID: ${data.person_id}, Rows affected: ${data.rows_affected}`);
+            e.target.reset();
+            closeAddRecordModal();
+            performSearch();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Failed to add person: ' + error.message);
+    }
+});
+
+// Location Form Submission
+document.getElementById('locationForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formData = Object.fromEntries(new FormData(e.target));
+    
+    try {
+        const response = await fetch('/api/location', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            alert(`Location added successfully! ID: ${data.location_id}, Rows affected: ${data.rows_affected}`);
+            e.target.reset();
+            closeAddRecordModal();
+            performSearch();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Failed to add location: ' + error.message);
+    }
+});
+
+// Weather Form Submission
+document.getElementById('weatherForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formData = Object.fromEntries(new FormData(e.target));
+    
+    try {
+        const response = await fetch('/api/weather', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            alert(`Weather record added successfully! ID: ${data.weather_id}, Rows affected: ${data.rows_affected}`);
+            e.target.reset();
+            closeAddRecordModal();
+            performSearch();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Failed to add weather record: ' + error.message);
+    }
+});
+
+// ============================================================
+// SPREADSHEET EDITOR FUNCTIONS
+// ============================================================
+
+const tableColumns = {
+    Vehicle: [
+        { name: 'accident_id', label: 'Accident ID *', type: 'number', required: true },
+        { name: 'vehicle_type', label: 'Vehicle Type', type: 'text', required: false },
+        { name: 'vehicle_make', label: 'Make', type: 'text', required: false },
+        { name: 'vehicle_model', label: 'Model', type: 'text', required: false },
+        { name: 'vehicle_year', label: 'Year', type: 'number', required: false }
+    ],
+    Person: [
+        { name: 'accident_id', label: 'Accident ID *', type: 'number', required: true },
+        { name: 'role', label: 'Role', type: 'select', options: ['Driver', 'Passenger', 'Pedestrian'], required: false },
+        { name: 'age', label: 'Age', type: 'number', required: false },
+        { name: 'sex', label: 'Sex', type: 'select', options: ['Male', 'Female'], required: false },
+        { name: 'injury_severity', label: 'Injury Severity', type: 'select', options: ['None', 'Minor', 'Serious', 'Fatal'], required: false }
+    ],
+    Location: [
+        { name: 'latitude', label: 'Latitude', type: 'number', step: '0.000001', required: false },
+        { name: 'longitude', label: 'Longitude', type: 'number', step: '0.000001', required: false },
+        { name: 'road_name', label: 'Road Name', type: 'text', required: false },
+        { name: 'city', label: 'City', type: 'text', required: false },
+        { name: 'district', label: 'District', type: 'text', required: false },
+        { name: 'state', label: 'State', type: 'text', required: false },
+        { name: 'postal_code', label: 'Postal Code', type: 'text', required: false }
+    ],
+    Weather: [
+        { name: 'observed_at', label: 'Observed At *', type: 'datetime-local', required: true },
+        { name: 'latitude', label: 'Latitude', type: 'number', step: '0.000001', required: false },
+        { name: 'longitude', label: 'Longitude', type: 'number', step: '0.000001', required: false },
+        { name: 'temp_c', label: 'Temp (°C)', type: 'number', step: '0.1', required: false },
+        { name: 'precipitation_mm', label: 'Precipitation (mm)', type: 'number', step: '0.1', required: false },
+        { name: 'visibility_m', label: 'Visibility (m)', type: 'number', required: false },
+        { name: 'wind_speed_mps', label: 'Wind Speed (m/s)', type: 'number', step: '0.1', required: false },
+        { name: 'weather_desc', label: 'Weather Description', type: 'text', required: false }
+    ]
+};
+
+let currentSpreadsheetTable = '';
+let spreadsheetRowCount = 0;
+
+function openSpreadsheetModal() {
+    document.getElementById('spreadsheetModal').style.display = 'block';
+    document.getElementById('spreadsheetTableSelect').value = '';
+    document.getElementById('spreadsheetGrid').innerHTML = '<p class="spreadsheet-placeholder">Select a table to start entering data</p>';
+    document.getElementById('spreadsheetStatus').style.display = 'none';
+}
+
+function closeSpreadsheetModal() {
+    document.getElementById('spreadsheetModal').style.display = 'none';
+    currentSpreadsheetTable = '';
+    spreadsheetRowCount = 0;
+}
+
+function loadSpreadsheetColumns() {
+    const table = document.getElementById('spreadsheetTableSelect').value;
+    if (!table) {
+        document.getElementById('spreadsheetGrid').innerHTML = '<p class="spreadsheet-placeholder">Select a table to start entering data</p>';
+        return;
+    }
+    
+    currentSpreadsheetTable = table;
+    const columns = tableColumns[table];
+    
+    // Create header row
+    let html = '<div class="spreadsheet-table-wrapper"><table class="spreadsheet-table" id="spreadsheetTable"><thead><tr><th class="row-num">#</th>';
+    columns.forEach(col => {
+        html += `<th>${col.label}</th>`;
+    });
+    html += '<th class="action-col">Action</th></tr></thead><tbody>';
+    
+    // Add initial empty rows
+    html += '</tbody></table></div>';
+    document.getElementById('spreadsheetGrid').innerHTML = html;
+    
+    // Add 5 empty rows
+    for (let i = 0; i < 5; i++) {
+        addSpreadsheetRow();
+    }
+}
+
+function addSpreadsheetRow() {
+    if (!currentSpreadsheetTable) return;
+    
+    const table = document.getElementById('spreadsheetTable');
+    const tbody = table.querySelector('tbody');
+    const columns = tableColumns[currentSpreadsheetTable];
+    const rowNum = tbody.children.length + 1;
+    
+    const tr = document.createElement('tr');
+    tr.dataset.rowIndex = rowNum;
+    
+    // Row number
+    let html = `<td class="row-num">${rowNum}</td>`;
+    
+    // Data cells
+    columns.forEach(col => {
+        const requiredClass = col.required ? 'required-cell' : '';
+        if (col.type === 'select') {
+            html += `<td class="${requiredClass}"><select class="spreadsheet-input" data-field="${col.name}"><option value=""></option>`;
+            col.options.forEach(opt => {
+                html += `<option value="${opt}">${opt}</option>`;
+            });
+            html += '</select></td>';
+        } else {
+            const stepAttr = col.step ? `step="${col.step}"` : '';
+            html += `<td class="${requiredClass}"><input type="${col.type}" class="spreadsheet-input" data-field="${col.name}" ${stepAttr}></td>`;
+        }
+    });
+    
+    // Delete button
+    html += `<td class="action-col"><button class="btn-icon" onclick="deleteSpreadsheetRow(this)" title="Delete row">🗑️</button></td>`;
+    
+    tr.innerHTML = html;
+    tbody.appendChild(tr);
+    
+    // Add keyboard navigation
+    addKeyboardNavigation(tr);
+}
+
+function deleteSpreadsheetRow(btn) {
+    const row = btn.closest('tr');
+    row.remove();
+    renumberRows();
+}
+
+function renumberRows() {
+    const rows = document.querySelectorAll('#spreadsheetTable tbody tr');
+    rows.forEach((row, index) => {
+        row.querySelector('.row-num').textContent = index + 1;
+    });
+}
+
+function clearSpreadsheet() {
+    if (!currentSpreadsheetTable) return;
+    if (!confirm('Are you sure you want to clear all rows?')) return;
+    
+    const tbody = document.querySelector('#spreadsheetTable tbody');
+    tbody.innerHTML = '';
+    
+    // Add 5 empty rows
+    for (let i = 0; i < 5; i++) {
+        addSpreadsheetRow();
+    }
+}
+
+function addKeyboardNavigation(row) {
+    const inputs = row.querySelectorAll('input, select');
+    inputs.forEach((input, index) => {
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab' && !e.shiftKey && index === inputs.length - 1) {
+                // Last cell, add new row
+                const currentRow = input.closest('tr');
+                const nextRow = currentRow.nextElementSibling;
+                if (!nextRow) {
+                    addSpreadsheetRow();
+                    setTimeout(() => {
+                        const newRow = document.querySelector('#spreadsheetTable tbody tr:last-child');
+                        if (newRow) {
+                            const firstInput = newRow.querySelector('input, select');
+                            if (firstInput) firstInput.focus();
+                        }
+                    }, 10);
+                }
+            }
+        });
+    });
+}
+
+function validateSpreadsheetData() {
+    const rows = document.querySelectorAll('#spreadsheetTable tbody tr');
+    const errors = [];
+    const validRows = [];
+    
+    rows.forEach((row, index) => {
+        const inputs = row.querySelectorAll('input, select');
+        const rowData = {};
+        let hasData = false;
+        let rowErrors = [];
+        
+        inputs.forEach(input => {
+            const field = input.dataset.field;
+            const value = input.value.trim();
+            
+            if (value) hasData = true;
+            
+            // Check required fields
+            const col = tableColumns[currentSpreadsheetTable].find(c => c.name === field);
+            if (col && col.required && !value) {
+                rowErrors.push(`${col.label} is required`);
+                input.classList.add('error');
+            } else {
+                input.classList.remove('error');
+            }
+            
+            // Validate numbers
+            if (col && col.type === 'number' && value) {
+                if (isNaN(value)) {
+                    rowErrors.push(`${col.label} must be a number`);
+                    input.classList.add('error');
+                }
+            }
+            
+            rowData[field] = value || null;
+        });
+        
+        if (hasData) {
+            if (rowErrors.length > 0) {
+                errors.push(`Row ${index + 1}: ${rowErrors.join(', ')}`);
+            } else {
+                validRows.push(rowData);
+            }
+        }
+    });
+    
+    return { errors, validRows };
+}
+
+async function saveSpreadsheetData() {
+    if (!currentSpreadsheetTable) {
+        alert('Please select a table first');
+        return;
+    }
+    
+    const { errors, validRows } = validateSpreadsheetData();
+    
+    if (errors.length > 0) {
+        alert('Validation errors:\n\n' + errors.join('\n'));
+        return;
+    }
+    
+    if (validRows.length === 0) {
+        alert('No data to save. Please enter at least one row.');
+        return;
+    }
+    
+    const statusDiv = document.getElementById('spreadsheetStatus');
+    statusDiv.style.display = 'block';
+    statusDiv.innerHTML = '<p>💾 Saving records...</p>';
+    
+    let inserted = 0;
+    let failed = 0;
+    const failedRows = [];
+    
+    for (let i = 0; i < validRows.length; i++) {
+        const row = validRows[i];
+        
+        try {
+            const response = await fetch(`/api/${currentSpreadsheetTable.toLowerCase()}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(row)
+            });
+            
+            const data = await response.json();
+            if (data.success) {
+                inserted++;
+            } else {
+                failed++;
+                failedRows.push(`Row ${i + 1}: ${data.error}`);
+            }
+        } catch (error) {
+            failed++;
+            failedRows.push(`Row ${i + 1}: ${error.message}`);
+        }
+    }
+    
+    // Show status
+    let statusHtml = `
+        <div class="status-summary">
+            <h4>✓ Save Complete</h4>
+            <p><strong>Rows inserted:</strong> ${inserted}</p>
+            <p><strong>Rows failed:</strong> ${failed}</p>
+        </div>
+    `;
+    
+    if (failedRows.length > 0) {
+        statusHtml += '<div class="status-errors"><h5>Errors:</h5><ul>';
+        failedRows.forEach(err => {
+            statusHtml += `<li>${err}</li>`;
+        });
+        statusHtml += '</ul></div>';
+    }
+    
+    statusDiv.innerHTML = statusHtml;
+    
+    // Refresh search results
+    performSearch();
+    
+    // Clear successful rows if all saved
+    if (failed === 0) {
+        setTimeout(() => {
+            if (confirm('All records saved successfully! Clear the spreadsheet?')) {
+                clearSpreadsheet();
+                statusDiv.style.display = 'none';
+            }
+        }, 500);
+    }
+}
+
+// Handle paste from Excel
+document.addEventListener('paste', (e) => {
+    if (!currentSpreadsheetTable) return;
+    const modal = document.getElementById('spreadsheetModal');
+    if (modal.style.display !== 'block') return;
+    
+    const activeElement = document.activeElement;
+    if (!activeElement || !activeElement.classList.contains('spreadsheet-input')) return;
+    
+    const pasteData = e.clipboardData.getData('text');
+    if (!pasteData.includes('\t') && !pasteData.includes('\n')) return;
+    
+    e.preventDefault();
+    
+    const rows = pasteData.trim().split('\n');
+    const currentRow = activeElement.closest('tr');
+    const currentCellIndex = Array.from(currentRow.querySelectorAll('input, select')).indexOf(activeElement);
+    
+    rows.forEach((rowData, rowOffset) => {
+        const cells = rowData.split('\t');
+        let targetRow = currentRow;
+        
+        if (rowOffset > 0) {
+            // Check if next row exists, otherwise create one
+            targetRow = currentRow.nextElementSibling;
+            if (!targetRow) {
+                addSpreadsheetRow();
+                targetRow = document.querySelector('#spreadsheetTable tbody tr:last-child');
+            }
+        }
+        
+        const inputs = targetRow.querySelectorAll('input, select');
+        cells.forEach((cellValue, cellOffset) => {
+            const targetIndex = currentCellIndex + cellOffset;
+            if (targetIndex < inputs.length) {
+                inputs[targetIndex].value = cellValue.trim();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

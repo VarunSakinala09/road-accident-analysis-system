@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Road Accident Analysis System{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">
+            <h1>Road Accident Analysis System</h1>
+        </div>
+        <ul class="nav-links">
+            <li><a href="/">Dashboard</a></li>
+            <li><a href="/data-explorer">Data Explorer</a></li>
+            <li><a href="/sql-playground">SQL Playground</a></li>
+            <li><a href="/indexing">Indexing</a></li>
+            <li><a href="/transactions">Transactions</a></li>
+            <li><a href="/concurrency">Concurrency</a></li>
+            <li><a href="/data-warehouse">Data Warehouse</a></li>
+            <li><a href="/er">ER Diagram</a></li>
+            <li><a href="/normalization">Normalization</a></li>
+        </ul>
+    </nav>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <p>&copy; 2024 Integrated Road Accident Analysis System - DBMS Project</p>
+    </footer>
+
+    <script>
+        mermaid.initialize({ 
+            startOnLoad: true,
+            theme: 'default',
+            securityLevel: 'loose'
+        });
+    </script>
+</body>
+</html>

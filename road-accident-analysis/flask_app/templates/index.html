@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Road Accident Analysis System{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <h2>Database Overview</h2>
+    
+    {% if error %}
+    <div class="alert alert-error">
+        <strong>Error:</strong> {{ error }}
+        <p>Please ensure MySQL is running and the database 'DBMS' exists.</p>
+    </div>
+    {% endif %}
+
+    <div class="stats-grid">
+        {% for table in tables %}
+        <div class="stat-card">
+            <h3>{{ table.name }}</h3>
+            <div class="stat-number">{{ table.count }}</div>
+            <div class="stat-label">Records</div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="quick-links">
+        <h3>Quick Navigation</h3>
+        <div class="link-grid">
+            <button onclick="window.location.href='/data-explorer'" class="link-card">
+                <div class="link-icon">🔍</div>
+                <div class="link-title">Data Explorer</div>
+                <div class="link-desc">Search, filter & analyze accident data</div>
+            </button>
+            <button onclick="window.location.href='/er'" class="link-card">
+                <div class="link-icon">📊</div>
+                <div class="link-title">ER Diagram</div>
+                <div class="link-desc">View entity-relationship diagram</div>
+            </button>
+            <button onclick="window.location.href='/normalization'" class="link-card">
+                <div class="link-icon">📝</div>
+                <div class="link-title">Normalization Analysis</div>
+                <div class="link-desc">View 1NF, 2NF, 3NF verification</div>
+            </button>
+        </div>
+    </div>
+
+    <div class="schema-info">
+        <h3>Database Schema</h3>
+        <div id="schema-container">
+            <p>Loading schema information...</p>
+        </div>
+    </div>
+</div>
+
+<script>
+// Fetch and display schema information
+function loadSchema() {
+    const container = document.getElementById('schema-container');
+    container.innerHTML = '<p>Loading schema information...</p>';
+    
+    fetch('/api/schema')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.error) {
+                container.innerHTML = `<div class="alert alert-error"><strong>Error:</strong> ${data.error}</div>`;
+                return;
+            }
+            
+            if (!Array.isArray(data) || data.length === 0) {
+                container.innerHTML = '<p>No tables found in database.</p>';
+                return;
+            }
+            
+            let html = '<div class="schema-tables">';
+            data.forEach(table => {
+                html += `
+                    <div class="schema-table">
+                        <h4>${table.table_name}</h4>
+                        <table class="schema-table-detail">
+                            <thead>
+                                <tr>
+                                    <th>Column</th>
+                                    <th>Type</th>
+                                    <th>Key</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${table.columns.map(col => `
+                                    <tr>
+                                        <td>${col.Field}</td>
+                                        <td>${col.Type}</td>
+                                        <td>${col.Key || '-'}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                        ${table.foreign_keys && table.foreign_keys.length > 0 ? `
+                            <div class="foreign-keys">
+                                <strong>Foreign Keys:</strong>
+                                <ul>
+                                    ${table.foreign_keys.map(fk => `
+                                        <li>${fk.COLUMN_NAME} → ${fk.REFERENCED_TABLE_NAME}(${fk.REFERENCED_COLUMN_NAME})</li>
+                                    `).join('')}
+                                </ul>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            });
+            html += '</div>';
+            container.innerHTML = html;
+        })
+        .catch(error => {
+            container.innerHTML = 
+                `<div class="alert alert-error"><strong>Failed to load schema:</strong> ${error.message}</div>`;
+        });
+}
+
+// Load schema when page loads
+document.addEventListener('DOMContentLoaded', loadSchema);
+</script>
+{% endblock %}
